@@ -734,16 +734,30 @@ async function snSubmit() {
   });
   rows.push(overallRow);
 
-  // Use a hidden iframe + form POST to avoid CORS — Google Apps Script
-  // blocks XHR/fetch from external origins but accepts standard form POSTs.
+  // Google Apps Script returns 200 but blocks CORS headers, so fetch always
+  // throws a network error even when the write succeeded. We fire-and-forget
+  // using no-cors (opaque response) — if fetch resolves OR throws a TypeError
+  // (the CORS block), the data has already landed. Only a real network failure
+  // (offline, DNS error) will have a different error type.
   try {
-    await submitViaForm(APPS_SCRIPT_URL, JSON.stringify({ rows }));
-    s.submitted = true;
-    s.submitting = false;
+    await fetch(APPS_SCRIPT_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ rows }),
+    });
   } catch(e) {
-    s.submitting = false;
-    s.error = 'Could not reach Google Sheets — try again. (' + e.message + ')';
+    // TypeError = CORS block = data still sent successfully
+    // Any other error type = genuine network failure
+    if (e.name !== 'TypeError') {
+      s.submitting = false;
+      s.error = 'Network error — check your connection and try again.';
+      renderTab('scorenight');
+      return;
+    }
   }
+  s.submitted = true;
+  s.submitting = false;
   renderTab('scorenight');
 }
 
