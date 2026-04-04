@@ -118,6 +118,44 @@ body { max-width: 980px; margin: 0 auto; padding: 0 24px 60px; }
 .footer-text { font-size: 12px; color: var(--muted); }
 .footer-link { font-size: 12px; color: var(--blue); text-decoration: none; }
 .footer-link:hover { text-decoration: underline; }
+
+/* SCORE NIGHT */
+.sn-film-input { width: 100%; font-family: 'DM Sans', sans-serif; font-size: 15px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--card); color: var(--ink); margin-bottom: 4px; }
+.sn-film-input:focus { outline: none; border-color: var(--blue); }
+.sn-month-input { width: 100%; font-family: 'DM Sans', sans-serif; font-size: 14px; padding: 9px 14px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--card); color: var(--ink); }
+.sn-month-input:focus { outline: none; border-color: var(--blue); }
+.sn-member-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 14px; transition: border-color 0.2s; }
+.sn-member-card.locked { border-color: var(--green); background: var(--green-bg); opacity: 0.85; }
+.sn-member-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.sn-member-name { font-size: 16px; font-weight: 500; flex: 1; }
+.sn-lock-btn { font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 500; padding: 5px 14px; border-radius: 20px; border: 1px solid var(--border-strong); background: transparent; cursor: pointer; color: var(--muted); transition: all 0.15s; }
+.sn-lock-btn:hover { background: var(--surface); color: var(--ink); }
+.sn-lock-btn.is-locked { background: var(--green); color: #fff; border-color: var(--green); }
+.sn-cat-row { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.sn-cat-row:last-of-type { margin-bottom: 0; }
+.sn-cat-label { font-size: 13px; color: var(--muted); width: 84px; flex-shrink: 0; }
+.sn-slider { flex: 1; accent-color: var(--ink); }
+.sn-score-display { font-size: 18px; font-weight: 500; width: 28px; text-align: right; flex-shrink: 0; }
+.sn-score-display.c5 { color: var(--green); }
+.sn-score-display.c4 { color: var(--blue); }
+.sn-score-display.c3 { color: var(--ink); }
+.sn-score-display.c2 { color: var(--coral); }
+.sn-score-display.c1 { color: var(--coral); }
+.sn-locked-overlay { font-size: 13px; color: var(--green); font-weight: 500; text-align: center; padding: 8px 0; }
+.sn-progress { background: var(--surface); border-radius: 10px; padding: 14px 18px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sn-progress-text { font-size: 13px; color: var(--muted); }
+.sn-progress-count { font-size: 22px; font-weight: 500; }
+.sn-submit-btn { font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 500; width: 100%; padding: 14px; border-radius: 12px; border: none; cursor: pointer; transition: all 0.2s; margin-top: 8px; }
+.sn-submit-btn.ready { background: var(--ink); color: var(--cream); }
+.sn-submit-btn.ready:hover { opacity: 0.85; }
+.sn-submit-btn.not-ready { background: var(--surface); color: var(--muted); cursor: not-allowed; }
+.sn-submit-btn.submitting { background: var(--surface); color: var(--muted); cursor: not-allowed; }
+.sn-success { background: var(--green-bg); border: 1px solid rgba(58,107,58,0.3); border-radius: 14px; padding: 32px 24px; text-align: center; }
+.sn-success-title { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 600; color: var(--green); margin-bottom: 8px; }
+.sn-success-sub { font-size: 14px; color: var(--muted); }
+.sn-reset-btn { font-family: 'DM Sans', sans-serif; font-size: 13px; padding: 8px 20px; border-radius: 20px; border: 1px solid var(--border-strong); background: transparent; cursor: pointer; color: var(--muted); margin-top: 20px; }
+.score-night-btn { border-color: var(--gold-border) !important; color: var(--gold) !important; }
+.score-night-btn.active { background: var(--gold) !important; color: var(--cream) !important; border-color: var(--gold) !important; }
 </style>
 </head>
 <body>
@@ -140,6 +178,7 @@ body { max-width: 980px; margin: 0 auto; padding: 0 24px 60px; }
   <button class="nav-btn" onclick="showTab('insights')">Insights</button>
   <button class="nav-btn" onclick="showTab('awards')">Awards</button>
   <button class="nav-btn" onclick="showTab('watchlist')">Watchlist</button>
+  <button class="nav-btn score-night-btn" onclick="showTab('scorenight')">Score night</button>
 </nav>
 
 <div id="app">
@@ -155,6 +194,7 @@ body { max-width: 980px; margin: 0 auto; padding: 0 24px 60px; }
 const SCORECARD_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTo3Bo-DECii34bwTpQMi8Cz7trk4Qmj7hL4uQUGnEyPzx3z2jkW-GGLvB19UhYA7RCX2L0eqxLq-fp/pub?output=csv';
 const AWARDS_CSV      = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTo3Bo-DECii34bwTpQMi8Cz7trk4Qmj7hL4uQUGnEyPzx3z2jkW-GGLvB19UhYA7RCX2L0eqxLq-fp/pub?gid=638174279&single=true&output=csv';
 const SUBMISSIONS_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTo3Bo-DECii34bwTpQMi8Cz7trk4Qmj7hL4uQUGnEyPzx3z2jkW-GGLvB19UhYA7RCX2L0eqxLq-fp/pub?gid=2020741868&single=true&output=csv';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxuNMme-q7ibnjN8qBooEQ4tXJKCKtuMtzPA9YX0BaXqbuNSBLbSnTWECzdW4YrqXnvjQ/exec';
 
 const MEMBER_COLORS = {
   Barry:  { bg:'#EEEDFE', color:'#534AB7' },
@@ -483,6 +523,193 @@ function drawMemberChart(films, members) {
   });
 }
 
+
+function renderScoreNight(members) {
+  // State stored on the function object so it survives re-renders
+  if (!renderScoreNight.state) {
+    renderScoreNight.state = {
+      film: '', month: new Date().toLocaleString('en-NZ', { month: 'long' }),
+      scores: {},
+      locked: {},
+      submitted: false,
+      submitting: false,
+      error: '',
+    };
+    members.forEach(m => {
+      renderScoreNight.state.scores[m] = { Story: 3, Impact: 3, Production: 3 };
+    });
+  }
+  const s = renderScoreNight.state;
+
+  if (s.submitted) {
+    return `<div class="full-col section-spacer">
+      <div class="sn-success">
+        <div class="sn-success-title">Scores submitted!</div>
+        <div class="sn-success-sub">All scores have been written to the Google Sheet.<br>The dashboard will update on next load.</div>
+        <button class="sn-reset-btn" onclick="snReset()">Score another film</button>
+      </div>
+    </div>`;
+  }
+
+  const lockedCount = Object.values(s.locked).filter(Boolean).length;
+  const allLocked = lockedCount === members.length;
+  const hasFilm = s.film.trim().length > 0;
+  const canSubmit = allLocked && hasFilm && !s.submitting;
+
+  const memberCards = members.map(m => {
+    const isLocked = s.locked[m];
+    const sc = s.scores[m];
+    const total = sc.Story + sc.Impact + sc.Production;
+    const avgStr = (total / 3).toFixed(1);
+    const col = MEMBER_COLORS[m] || { bg:'#F3F0EA', color:'#7A7570' };
+
+    if (isLocked) {
+      return `<div class="sn-member-card locked">
+        <div class="sn-member-header">
+          <div class="avatar" style="width:32px;height:32px;font-size:12px;background:${col.bg};color:${col.color};">${m.slice(0,2).toUpperCase()}</div>
+          <div class="sn-member-name">${m}</div>
+          <div style="font-size:13px;color:var(--green);font-weight:500;">Story ${sc.Story} · Impact ${sc.Impact} · Prod ${sc.Production} · Avg ${avgStr}</div>
+          <button class="sn-lock-btn is-locked" onclick="snUnlock('${m}')">Locked ✓</button>
+        </div>
+      </div>`;
+    }
+
+    return `<div class="sn-member-card" id="card-${m}">
+      <div class="sn-member-header">
+        <div class="avatar" style="width:32px;height:32px;font-size:12px;background:${col.bg};color:${col.color};">${m.slice(0,2).toUpperCase()}</div>
+        <div class="sn-member-name">${m}</div>
+        <button class="sn-lock-btn" onclick="snLock('${m}')">Lock in</button>
+      </div>
+      ${['Story','Impact','Production'].map(cat => `
+      <div class="sn-cat-row">
+        <div class="sn-cat-label">${cat}</div>
+        <input type="range" class="sn-slider" min="1" max="5" step="1" value="${sc[cat]}"
+          oninput="snScore('${m}','${cat}',this.value)" />
+        <div class="sn-score-display c${sc[cat]}" id="disp-${m}-${cat}">${sc[cat]}</div>
+      </div>`).join('')}
+    </div>`;
+  }).join('');
+
+  return `
+  <div class="full-col">
+    <div class="card" style="margin-bottom:18px;">
+      <div class="card-title">Film details</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Film name</div>
+          <input class="sn-film-input" type="text" placeholder="e.g. Strange Darling" value="${s.film}" oninput="snFilm(this.value)" />
+        </div>
+        <div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Month</div>
+          <input class="sn-month-input" type="text" placeholder="e.g. May" value="${s.month}" oninput="snMonth(this.value)" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sn-progress">
+    <div>
+      <div class="sn-progress-count">${lockedCount} <span style="font-size:14px;color:var(--muted);font-weight:400;">of ${members.length} locked in</span></div>
+      <div class="sn-progress-text">${allLocked ? 'Everyone is locked — ready to submit' : 'Scores can still be changed until locked'}</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      ${members.map(m => {
+        const col = MEMBER_COLORS[m] || { bg:'#F3F0EA', color:'#7A7570' };
+        const locked = s.locked[m];
+        return `<div style="width:28px;height:28px;border-radius:50%;font-size:11px;font-weight:500;display:flex;align-items:center;justify-content:center;background:${locked?col.bg:' var(--surface)'};color:${locked?col.color:'var(--muted)'};border:${locked?'2px solid '+col.color:'1px solid var(--border)'};">${m.slice(0,2).toUpperCase()}</div>`;
+      }).join('')}
+    </div>
+  </div>
+
+  <div class="full-col">${memberCards}</div>
+
+  ${s.error ? `<div style="color:var(--coral);font-size:13px;text-align:center;margin-bottom:12px;">${s.error}</div>` : ''}
+
+  <button class="sn-submit-btn ${canSubmit?'ready':s.submitting?'submitting':'not-ready'}"
+    onclick="${canSubmit?'snSubmit()':'void(0)'}"
+    ${!canSubmit?'disabled':''}>
+    ${s.submitting ? 'Submitting...' : allLocked && hasFilm ? 'Submit all scores to Sheet' : !hasFilm ? 'Enter a film name to continue' : `Lock in all ${members.length - lockedCount} remaining scores to submit`}
+  </button>`;
+}
+
+// Score Night actions — global so onclick handlers work
+function snScore(member, cat, val) {
+  if (!renderScoreNight.state || renderScoreNight.state.locked[member]) return;
+  renderScoreNight.state.scores[member][cat] = parseInt(val);
+  // Just update the display value without full re-render
+  const disp = document.getElementById('disp-' + member + '-' + cat);
+  if (disp) { disp.textContent = val; disp.className = 'sn-score-display c' + val; }
+}
+
+function snFilm(val) {
+  if (renderScoreNight.state) renderScoreNight.state.film = val;
+}
+
+function snMonth(val) {
+  if (renderScoreNight.state) renderScoreNight.state.month = val;
+}
+
+function snLock(member) {
+  if (!renderScoreNight.state) return;
+  renderScoreNight.state.locked[member] = true;
+  if (APP) renderTab('scorenight');
+}
+
+function snUnlock(member) {
+  if (!renderScoreNight.state) return;
+  renderScoreNight.state.locked[member] = false;
+  if (APP) renderTab('scorenight');
+}
+
+function snReset() {
+  renderScoreNight.state = null;
+  if (APP) renderTab('scorenight');
+}
+
+async function snSubmit() {
+  const s = renderScoreNight.state;
+  if (!s || !s.film.trim()) return;
+  s.submitting = true;
+  s.error = '';
+  renderTab('scorenight');
+
+  const members = APP.scorecard.members;
+  const film = s.film.trim();
+  const month = s.month.trim();
+
+  // Build rows: one per category + one Overall per member
+  const rows = [];
+  ['Story','Impact','Production'].forEach(cat => {
+    const row = [month, film, cat];
+    members.forEach(m => row.push(s.scores[m][cat]));
+    rows.push(row);
+  });
+  // Overall row
+  const overallRow = [month, film, 'Overall'];
+  members.forEach(m => {
+    overallRow.push(s.scores[m].Story + s.scores[m].Impact + s.scores[m].Production);
+  });
+  rows.push(overallRow);
+
+  try {
+    const res = await fetch(APPS_SCRIPT_URL, {
+      method: 'POST',
+      body: JSON.stringify({ rows }),
+    });
+    const json = await res.json();
+    if (json.success) {
+      s.submitted = true;
+      s.submitting = false;
+    } else {
+      throw new Error('Sheet returned an error');
+    }
+  } catch(e) {
+    s.submitting = false;
+    s.error = 'Something went wrong — check your internet connection and try again.';
+  }
+  renderTab('scorenight');
+}
+
 let APP = null, currentTab = 'overview';
 
 function showTab(name) {
@@ -490,6 +717,11 @@ function showTab(name) {
   document.querySelectorAll('.nav-btn').forEach(b => {
     b.classList.toggle('active', b.textContent.trim().toLowerCase().replace(/\s/g,'') === name.toLowerCase());
   });
+  // Score night tab: if not yet loaded, render immediately with fallback members
+  if (name === 'scorenight' && !APP) {
+    const fallbackMembers = ['Barry','Cam','Corbin','Mishy','Jamie','Sean'];
+    document.getElementById('app').innerHTML = renderScoreNight(fallbackMembers);
+  }
   if (APP) renderTab(name);
 }
 
@@ -503,6 +735,7 @@ function renderTab(tab) {
   else if (tab==='insights')  html = renderInsights(APP.scorecard);
   else if (tab==='awards')    html = renderAwards(APP.awards);
   else if (tab==='watchlist') html = renderWatchlist(APP.submissions);
+  else if (tab==='scorenight') html = renderScoreNight(APP.scorecard.members);
   app.innerHTML = html;
   setTimeout(() => {
     if (tab==='overview') drawTrendChart(APP.scorecard.films);
