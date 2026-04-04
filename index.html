@@ -666,6 +666,49 @@ function snReset() {
   if (APP) renderTab('scorenight');
 }
 
+
+// CORS-safe submission: POST via hidden iframe + form, no XHR
+function submitViaForm(url, jsonBody) {
+  return new Promise((resolve, reject) => {
+    // Create a hidden iframe to absorb the response
+    const iframe = document.createElement('iframe');
+    iframe.name = 'hidden-submit-' + Date.now();
+    iframe.style.display = 'none';
+    document.body.appendChild(iframe);
+
+    // Create a hidden form targeting the iframe
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = url;
+    form.target = iframe.name;
+    form.style.display = 'none';
+
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'payload';
+    input.value = jsonBody;
+    form.appendChild(input);
+    document.body.appendChild(form);
+
+    // Resolve after a short delay — the POST fires and we don't need the response
+    iframe.onload = () => {
+      setTimeout(() => {
+        document.body.removeChild(form);
+        document.body.removeChild(iframe);
+        resolve();
+      }, 200);
+    };
+
+    // Fallback timeout in case onload never fires
+    setTimeout(() => {
+      try { document.body.removeChild(form); document.body.removeChild(iframe); } catch(e) {}
+      resolve();
+    }, 4000);
+
+    form.submit();
+  });
+}
+
 async function snSubmit() {
   const s = renderScoreNight.state;
   if (!s || !s.film.trim()) return;
@@ -691,20 +734,15 @@ async function snSubmit() {
   });
   rows.push(overallRow);
 
+  // Use a hidden iframe + form POST to avoid CORS — Google Apps Script
+  // blocks XHR/fetch from external origins but accepts standard form POSTs.
   try {
-    // Google Apps Script requires no-cors from external origins.
-    // no-cors returns an opaque response we can't read, but if fetch resolves it worked.
-    await fetch(APPS_SCRIPT_URL, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({ rows }),
-    });
+    await submitViaForm(APPS_SCRIPT_URL, JSON.stringify({ rows }));
     s.submitted = true;
     s.submitting = false;
   } catch(e) {
     s.submitting = false;
-    s.error = 'Could not reach Google Sheets — check your internet and try again. (' + e.message + ')';
+    s.error = 'Could not reach Google Sheets — try again. (' + e.message + ')';
   }
   renderTab('scorenight');
 }
