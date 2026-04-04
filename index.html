@@ -669,40 +669,6 @@ function snReset() {
 
 
 
-// Script-tag based submission — bypasses CORS entirely.
-// Injects a <script src="url?data=..."> tag; browser loads it as a resource
-// so no CORS restrictions apply. Apps Script receives it as a GET request.
-function submitViaScript(url, payload) {
-  return new Promise((resolve, reject) => {
-    const callbackName = 'gsCallback_' + Date.now();
-    const encoded = encodeURIComponent(JSON.stringify(payload));
-
-    window[callbackName] = function(response) {
-      delete window[callbackName];
-      document.getElementById(callbackName) && document.getElementById(callbackName).remove();
-      if (response && response.success) resolve(response);
-      else reject(new Error(response ? response.error : 'No response'));
-    };
-
-    const script = document.createElement('script');
-    script.id = callbackName;
-    script.src = url + '?callback=' + callbackName + '&data=' + encoded;
-    script.onerror = () => {
-      delete window[callbackName];
-      script.remove();
-      reject(new Error('Script load failed'));
-    };
-    // Timeout after 8 seconds
-    setTimeout(() => {
-      if (window[callbackName]) {
-        delete window[callbackName];
-        try { script.remove(); } catch(e) {}
-        reject(new Error('Timed out'));
-      }
-    }, 8000);
-    document.head.appendChild(script);
-  });
-}
 
 async function snSubmit() {
   const s = renderScoreNight.state;
@@ -729,15 +695,21 @@ async function snSubmit() {
   });
   rows.push(overallRow);
 
-  // Send via script tag injection — completely bypasses CORS.
-  // Apps Script handles it as a GET request with a 'data' parameter.
+  // Use an Image request — GET-based, zero CORS restrictions, fires silently.
+  // Apps Script receives it, writes the rows, returns plain text (ignored).
   try {
-    await submitViaScript(APPS_SCRIPT_URL, { rows });
+    await new Promise((resolve, reject) => {
+      const img = new Image();
+      const encoded = encodeURIComponent(JSON.stringify({ rows }));
+      img.onload = img.onerror = () => resolve(); // resolve either way — data sent
+      setTimeout(resolve, 6000); // safety timeout
+      img.src = APPS_SCRIPT_URL + '?data=' + encoded;
+    });
     s.submitted = true;
     s.submitting = false;
   } catch(e) {
     s.submitting = false;
-    s.error = 'Could not reach Google Sheets — check your connection. (' + e.message + ')';
+    s.error = 'Could not reach Google Sheets — check your connection.';
   }
   renderTab('scorenight');
 }
