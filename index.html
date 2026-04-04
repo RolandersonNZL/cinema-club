@@ -339,41 +339,136 @@ function renderRankings(data) {
   const { films } = data;
   return `
   <div class="full-col section-spacer"><div class="card"><div class="card-title">All films ranked</div>${filmRows(films)}</div></div>
-  ${films.map(f=>`
+  ${films.map((f,fi)=>`
   <div class="full-col"><div class="card">
-    <div class="card-title" style="margin-bottom:12px;">${f.film} <span style="font-weight:400;color:var(--muted);">· ${f.month}</span></div>
-    <div class="two-col" style="margin-bottom:0;">
-      <div><div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Category averages</div>${bars(f.catAvgs)}</div>
-      <div><div style="font-size:12px;color:var(--muted);margin-bottom:10px;">By member</div>
+    <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px;">
+      <div style="font-family:'Playfair Display',serif;font-size:18px;font-weight:600;">${f.film}</div>
+      <div style="font-size:12px;color:var(--muted);">${f.month} · club avg <strong style="color:var(--ink);">${fmt(f.clubAvg)}</strong> · spread ${fmt(f.spread)}</div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:0;">
+      <div>
+        <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:10px;">Category averages</div>
+        ${bars(f.catAvgs)}
+      </div>
+      <div>
+        <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:10px;">By member</div>
         ${Object.entries(f.memberAvgs).sort((a,b)=>b[1]-a[1]).map(([m,avg])=>`
-          <div class="member-row" style="padding:6px 0;">${avatar(m,24)}<div class="member-name" style="font-size:13px;">${m}</div><div class="score-pill ${sc(avg)}" style="font-size:11px;">${fmt(avg)}</div></div>`).join('')}
+          <div class="member-row" style="padding:5px 0;">${avatar(m,22)}<div class="member-name" style="font-size:13px;">${m}</div><div class="score-pill ${sc(avg)}" style="font-size:11px;">${fmt(avg)}</div></div>`).join('')}
+      </div>
+      <div>
+        <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">Shape</div>
+        <div class="chart-wrap" style="height:160px;"><canvas id="filmRadar${fi}"></canvas></div>
       </div>
     </div>
   </div></div>`).join('')}`;
 }
 
+function memberInsight(m, memberStats, films) {
+  const st = memberStats[m];
+  if (!st.avg) return '';
+  const cats = [{c:'Story',v:st.storyAvg},{c:'Impact',v:st.impactAvg},{c:'Production',v:st.prodAvg}].filter(x=>x.v!=null).sort((a,b)=>b.v-a.v);
+  const top = cats[0]; const bot = cats[cats.length-1];
+  const clubAvg = films.length ? films.reduce((s,f)=>s+f.clubAvg,0)/films.length : 0;
+  const diff = st.avg - clubAvg;
+  const tendency = diff > 0.3 ? `scores ${fmt(Math.abs(diff))} above the club average — a generous eye` : diff < -0.3 ? `scores ${fmt(Math.abs(diff))} below the club average — a demanding standard` : `sits right at the club average — a reliable barometer`;
+  const bias = top && bot && (top.v - bot.v) > 0.2 ? `Leans toward ${top.c} (${fmt(top.v)}) over ${bot.c} (${fmt(bot.v)}).` : `Scores all three categories evenly.`;
+  return `${m} ${tendency}. ${bias}`;
+}
+
 function renderMembers(data) {
   const { films, members, memberStats } = data;
-  return members.map(m => {
+  return members.map((m,mi) => {
     const st = memberStats[m];
     const sorted = films.filter(f=>f.memberAvgs[m]!=null).sort((a,b)=>b.memberAvgs[m]-a.memberAvgs[m]);
     const cats = { Story:st.storyAvg, Impact:st.impactAvg, Production:st.prodAvg };
     const fav = Object.entries(cats).filter(([,v])=>v!=null).sort((a,b)=>b[1]-a[1])[0];
+    const col = MEMBER_COLORS[m] || { bg:'#F3F0EA', color:'#7A7570' };
+    const insight = memberInsight(m, memberStats, films);
     return `
     <div class="full-col"><div class="card">
-      <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px;">
+      <div style="display:flex;align-items:center;gap:14px;margin-bottom:6px;">
         ${avatar(m,44)}
         <div><div style="font-family:'Playfair Display',serif;font-size:20px;font-weight:600;">${m}</div>
         <div style="font-size:12px;color:var(--muted);margin-top:3px;">${st.rated} films · ${fmt(st.avg)} avg · Favours ${fav?fav[0]:'—'}</div></div>
       </div>
-      <div class="two-col" style="margin-bottom:0;">
-        <div><div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Their rankings</div>
-          ${sorted.map((f,i)=>`<div class="film-row"><div class="film-rank ${i===0?'gold':''}">${i+1}</div><div class="film-info"><div class="film-name">${f.film}</div><div class="film-meta">${f.month}</div></div><div class="score-pill ${sc(f.memberAvgs[m])}">${fmt(f.memberAvgs[m])}</div></div>`).join('')}
+      ${insight ? `<div style="font-size:13px;color:var(--muted);font-style:italic;margin-bottom:16px;padding:10px 12px;background:var(--surface);border-radius:8px;line-height:1.6;">${insight}</div>` : ''}
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;">
+        <div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:10px;">Rankings</div>
+          ${sorted.map((f,i)=>`<div class="film-row" style="padding:5px 0;"><div class="film-rank ${i===0?'gold':''}">${i+1}</div><div class="film-info"><div class="film-name">${f.film}</div></div><div class="score-pill ${sc(f.memberAvgs[m])}">${fmt(f.memberAvgs[m])}</div></div>`).join('')}
         </div>
-        <div><div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Category breakdown</div>${bars({Story:st.storyAvg,Impact:st.impactAvg,Production:st.prodAvg})}</div>
+        <div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:10px;">Categories</div>
+          ${bars({Story:st.storyAvg,Impact:st.impactAvg,Production:st.prodAvg})}
+        </div>
+        <div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">Fingerprint</div>
+          <div class="chart-wrap" style="height:160px;"><canvas id="memberRadar${mi}"></canvas></div>
+        </div>
       </div>
     </div></div>`;
   }).join('');
+}
+
+function generateNarrative(films, members, memberStats) {
+  if (!films.length) return [];
+  const lines = [];
+  const clubAvg = films.reduce((s,f)=>s+f.clubAvg,0)/films.length;
+  const overallCatAvgs = {};
+  ['Story','Impact','Production'].forEach(cat => {
+    const vals = films.map(f=>f.catAvgs[cat]).filter(v=>v!=null);
+    overallCatAvgs[cat] = vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : null;
+  });
+  const catsSorted = Object.entries(overallCatAvgs).filter(([,v])=>v!=null).sort((a,b)=>b[1]-a[1]);
+  const topCat = catsSorted[0]; const lowCat = catsSorted[catsSorted.length-1];
+  if (topCat && lowCat) {
+    const diff = topCat[1] - lowCat[1];
+    if (diff > 0.3) lines.push(`You are a <strong>${topCat[0]}-first</strong> club — your average ${topCat[0]} score (${fmt(topCat[1])}) sits ${fmt(diff)} points above ${lowCat[0]} (${fmt(lowCat[1])}). When a film's story grips you, everything else follows.`);
+    else lines.push(`Your club scores all three categories within ${fmt(diff)} of each other — you're unusually balanced critics, weighing Story, Impact and Production almost equally.`);
+  }
+  const sorted = [...members].filter(m=>memberStats[m].avg!=null).sort((a,b)=>memberStats[b].avg-memberStats[a].avg);
+  const generous = sorted[0]; const harsh = sorted[sorted.length-1];
+  if (sorted.length >= 2) {
+    const gap = memberStats[generous].avg - memberStats[harsh].avg;
+    lines.push(`<strong>${generous}</strong> is your most generous critic (${fmt(memberStats[generous].avg)} avg) and <strong>${harsh}</strong> your most exacting (${fmt(memberStats[harsh].avg)} avg) — a ${fmt(gap)}-point gap that regularly shapes where the club lands.`);
+  }
+  const deviation = members.map(m => {
+    const diffs = films.filter(f=>f.memberAvgs[m]!=null).map(f=>Math.abs(f.memberAvgs[m]-f.clubAvg));
+    return { m, avg: diffs.length ? diffs.reduce((a,b)=>a+b,0)/diffs.length : null };
+  }).filter(d=>d.avg!=null).sort((a,b)=>a.avg-b.avg);
+  if (deviation.length >= 2) {
+    lines.push(`<strong>${deviation[0].m}</strong> is your bellwether — scoring closest to the group average with only ${fmt(deviation[0].avg)} average deviation. <strong>${deviation[deviation.length-1].m}</strong> is the maverick, diverging ${fmt(deviation[deviation.length-1].avg)} points on average.`);
+  }
+  const mostDivisive = [...films].sort((a,b)=>b.spread-a.spread)[0];
+  const mostUnanimous = [...films].sort((a,b)=>a.spread-b.spread)[0];
+  if (mostDivisive && mostUnanimous && mostDivisive.film !== mostUnanimous.film) {
+    lines.push(`<strong>${mostDivisive.film}</strong> split the room hardest — a ${fmt(mostDivisive.spread)}-point spread between your highest and lowest scorer. <strong>${mostUnanimous.film}</strong> was your most unanimous, with the whole club within ${fmt(mostUnanimous.spread)} of each other.`);
+  }
+  if (members.length >= 2) {
+    let bestPair = null, bestCorr = -999;
+    for (let i=0; i<members.length; i++) {
+      for (let j=i+1; j<members.length; j++) {
+        const ma = members[i]; const mb = members[j];
+        const shared = films.filter(f=>f.memberAvgs[ma]!=null && f.memberAvgs[mb]!=null);
+        if (shared.length < 2) continue;
+        const diffs = shared.map(f=>Math.abs(f.memberAvgs[ma]-f.memberAvgs[mb]));
+        const avgDiff = diffs.reduce((a,b)=>a+b,0)/diffs.length;
+        if (-avgDiff > bestCorr) { bestCorr = -avgDiff; bestPair = [ma, mb, avgDiff, shared.length]; }
+      }
+    }
+    if (bestPair) lines.push(`<strong>${bestPair[0]}</strong> and <strong>${bestPair[1]}</strong> are your most aligned pair — their scores diverge by only ${fmt(bestPair[2])} on average across ${bestPair[3]} films. Sit them next to each other.`);
+  }
+  const catBias = members.map(m => {
+    const st = memberStats[m];
+    if (!st.storyAvg || !st.impactAvg || !st.prodAvg) return null;
+    const cats = [{c:'Story',v:st.storyAvg},{c:'Impact',v:st.impactAvg},{c:'Production',v:st.prodAvg}];
+    cats.sort((a,b)=>b.v-a.v);
+    const topC = cats[0]; const botC = cats[cats.length-1];
+    const bias = topC.v - botC.v;
+    return { m, top: topC.c, bot: botC.c, bias };
+  }).filter(Boolean).sort((a,b)=>b.bias-a.bias);
+  if (catBias.length) {
+    const strongest = catBias[0];
+    lines.push(`Among your members, <strong>${strongest.m}</strong> shows the strongest category bias — scoring ${strongest.top} ${fmt(strongest.bias)} points above their own ${strongest.bot} average. Every critic has a lens; ${strongest.top.toLowerCase()} is theirs.`);
+  }
+  return lines;
 }
 
 function renderInsights(data) {
@@ -396,6 +491,7 @@ function renderInsights(data) {
   });
   const topCat = Object.entries(overallCatAvgs).filter(([,v])=>v!=null).sort((a,b)=>b[1]-a[1])[0];
   const lowCat = Object.entries(overallCatAvgs).filter(([,v])=>v!=null).sort((a,b)=>a[1]-b[1])[0];
+  const narrative = generateNarrative(films, members, memberStats);
   return `
   <div class="stats-row">
     <div class="stat-card"><div class="stat-label">Club average</div><div class="stat-val">${fmt(clubAvg)}</div><div class="stat-sub">Out of 5.0</div></div>
@@ -403,6 +499,29 @@ function renderInsights(data) {
     <div class="stat-card"><div class="stat-label">Lowest rated</div><div class="stat-val sm">${films[films.length-1].film}</div><div class="stat-sub">${fmt(films[films.length-1].clubAvg)} avg</div></div>
     <div class="stat-card"><div class="stat-label">Most divisive</div><div class="stat-val sm">${mostDivisive.film}</div><div class="stat-sub">${fmt(mostDivisive.spread)} spread</div></div>
   </div>
+
+  <div class="full-col">
+    <div class="card">
+      <div class="card-title">The story of your scores</div>
+      ${narrative.map((line,i) => `<div style="font-size:14px;line-height:1.7;padding:12px 0;${i>0?'border-top:1px solid var(--border);':''}color:var(--ink);">${line}</div>`).join('')}
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <div class="card-title">Member radar · scoring fingerprints</div>
+      <div class="chart-wrap" style="height:280px;"><canvas id="radarChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Scatter · each member vs club avg</div>
+      <div class="chart-wrap" style="height:280px;"><canvas id="scatterChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="full-col section-spacer">
+    <div class="card"><div class="card-title">Member scores · film by film</div><div class="chart-wrap" style="height:280px;"><canvas id="memberChart"></canvas></div></div>
+  </div>
+
   <div class="two-col">
     <div class="card"><div class="card-title">Critic profiles</div>
       <div class="insight-box"><div class="insight-label">Most generous scorer</div><div class="insight-val">${mostGenerous} <span style="font-size:13px;font-weight:400;color:var(--muted);">· ${fmt(memberStats[mostGenerous].avg)} avg</span></div><div class="insight-sub">Highest average score across all films</div></div>
@@ -416,12 +535,6 @@ function renderInsights(data) {
       <div class="insight-box"><div class="insight-label">Club's strongest category</div><div class="insight-val">${topCat?topCat[0]:'—'} <span style="font-size:13px;font-weight:400;color:var(--muted);">· ${topCat?fmt(topCat[1]):'—'} avg</span></div><div class="insight-sub">Where films consistently score highest</div></div>
       <div class="insight-box"><div class="insight-label">Club's weakest category</div><div class="insight-val">${lowCat?lowCat[0]:'—'} <span style="font-size:13px;font-weight:400;color:var(--muted);">· ${lowCat?fmt(lowCat[1]):'—'} avg</span></div><div class="insight-sub">Where films consistently score lowest</div></div>
     </div>
-  </div>
-  <div class="full-col section-spacer">
-    <div class="card"><div class="card-title">Category averages across all films</div><div class="chart-wrap" style="height:200px;"><canvas id="insightChart"></canvas></div></div>
-  </div>
-  <div class="full-col section-spacer">
-    <div class="card"><div class="card-title">Member scores · film by film</div><div class="chart-wrap" style="height:260px;"><canvas id="memberChart"></canvas></div></div>
   </div>`;
 }
 
@@ -714,6 +827,89 @@ async function snSubmit() {
   renderTab('scorenight');
 }
 
+
+function drawRadarChart(members, memberStats) {
+  const el = document.getElementById('radarChart'); if(!el) return;
+  destroyChart('radar');
+  const dark = matchMedia('(prefers-color-scheme:dark)').matches;
+  const gridCol = dark ? 'rgba(237,232,224,0.12)' : 'rgba(26,23,20,0.1)';
+  const textCol = dark ? '#968F87' : '#7A7570';
+  const palette = ['#534AB7','#0F6E56','#185FA5','#993C1D','#3B6D11','#A67C00'];
+  charts['radar'] = new Chart(el, {
+    type: 'radar',
+    data: {
+      labels: ['Story', 'Impact', 'Production'],
+      datasets: members.map((m,i) => {
+        const st = memberStats[m];
+        return {
+          label: m,
+          data: [fmtN(st.storyAvg)||0, fmtN(st.impactAvg)||0, fmtN(st.prodAvg)||0],
+          borderColor: palette[i % palette.length],
+          backgroundColor: palette[i % palette.length] + '18',
+          borderWidth: 2,
+          pointRadius: 3,
+          pointBackgroundColor: palette[i % palette.length],
+        };
+      })
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        r: {
+          min: 0, max: 5, ticks: { stepSize: 1, color: textCol, font:{family:'DM Sans',size:10}, backdropColor:'transparent' },
+          grid: { color: gridCol },
+          angleLines: { color: gridCol },
+          pointLabels: { color: textCol, font: {family:'DM Sans', size:12} }
+        }
+      },
+      plugins: {
+        legend: { display:true, position:'bottom', labels:{ color:textCol, font:{family:'DM Sans',size:11}, boxWidth:9, boxHeight:9, padding:12 } },
+        tooltip: { titleFont:{family:'DM Sans'}, bodyFont:{family:'DM Sans'} }
+      }
+    }
+  });
+}
+
+function drawScatterChart(films, members) {
+  const el = document.getElementById('scatterChart'); if(!el||!films.length) return;
+  destroyChart('scatter');
+  const dark = matchMedia('(prefers-color-scheme:dark)').matches;
+  const gridCol = dark ? 'rgba(237,232,224,0.07)' : 'rgba(26,23,20,0.07)';
+  const textCol = dark ? '#968F87' : '#7A7570';
+  const palette = ['#534AB7','#0F6E56','#185FA5','#993C1D','#3B6D11','#A67C00'];
+  charts['scatter'] = new Chart(el, {
+    type: 'scatter',
+    data: {
+      datasets: members.map((m,i) => ({
+        label: m,
+        data: films
+          .filter(f => f.memberAvgs[m] != null)
+          .map(f => ({ x: fmtN(f.clubAvg), y: fmtN(f.memberAvgs[m]), film: f.film })),
+        backgroundColor: palette[i % palette.length] + 'CC',
+        pointRadius: 6,
+        pointHoverRadius: 8,
+      }))
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display:true, position:'bottom', labels:{ color:textCol, font:{family:'DM Sans',size:11}, boxWidth:9, boxHeight:9, padding:12 } },
+        tooltip: {
+          titleFont:{family:'DM Sans'}, bodyFont:{family:'DM Sans'},
+          callbacks: {
+            label: ctx => `${ctx.dataset.label} · ${ctx.raw.film} · ${ctx.raw.y}`,
+            title: ctx => `Club avg: ${ctx[0].raw.x}`
+          }
+        }
+      },
+      scales: {
+        x: { min:0, max:5, title:{ display:true, text:'Club average', color:textCol, font:{family:'DM Sans',size:11} }, grid:{color:gridCol}, ticks:{color:textCol,font:{family:'DM Sans',size:11},stepSize:1} },
+        y: { min:0, max:5, title:{ display:true, text:'Member score', color:textCol, font:{family:'DM Sans',size:11} }, grid:{color:gridCol}, ticks:{color:textCol,font:{family:'DM Sans',size:11},stepSize:1} }
+      }
+    }
+  });
+}
+
 let APP = null, currentTab = 'overview';
 
 function showTab(name) {
@@ -743,7 +939,59 @@ function renderTab(tab) {
   app.innerHTML = html;
   setTimeout(() => {
     if (tab==='overview') drawTrendChart(APP.scorecard.films);
-    if (tab==='insights') { drawInsightChart(APP.scorecard.films); drawMemberChart(APP.scorecard.films, APP.scorecard.members); }
+    if (tab==='members') {
+      APP.scorecard.members.forEach((m,i) => {
+        const el = document.getElementById('memberRadar'+i);
+        if (!el) return;
+        const st = APP.scorecard.memberStats[m];
+        const dark = matchMedia('(prefers-color-scheme:dark)').matches;
+        const gridCol = dark ? 'rgba(237,232,224,0.12)' : 'rgba(26,23,20,0.1)';
+        const textCol = dark ? '#968F87' : '#7A7570';
+        const col = MEMBER_COLORS[m] || { bg:'#F3F0EA', color:'#534AB7' };
+        const id = 'memberRadar'+i;
+        destroyChart(id);
+        charts[id] = new Chart(el, {
+          type:'radar',
+          data:{ labels:['Story','Impact','Production'],
+            datasets:[{
+              label: m,
+              data:[fmtN(st.storyAvg)||0, fmtN(st.impactAvg)||0, fmtN(st.prodAvg)||0],
+              borderColor: col.color, backgroundColor: col.color + '22', borderWidth:2, pointRadius:3, pointBackgroundColor: col.color
+            }]
+          },
+          options:{ responsive:true, maintainAspectRatio:false,
+            scales:{ r:{ min:0,max:5, ticks:{stepSize:1,color:textCol,font:{size:9},backdropColor:'transparent'}, grid:{color:gridCol}, angleLines:{color:gridCol}, pointLabels:{color:textCol,font:{family:'DM Sans',size:10}} } },
+            plugins:{ legend:{display:false}, tooltip:{titleFont:{family:'DM Sans'},bodyFont:{family:'DM Sans'}} }
+          }
+        });
+      });
+    }
+    if (tab==='rankings') {
+      APP.scorecard.films.forEach((f,i) => {
+        const el = document.getElementById('filmRadar'+i);
+        if (!el) return;
+        const dark = matchMedia('(prefers-color-scheme:dark)').matches;
+        const gridCol = dark ? 'rgba(237,232,224,0.12)' : 'rgba(26,23,20,0.1)';
+        const textCol = dark ? '#968F87' : '#7A7570';
+        const id = 'filmRadar'+i;
+        destroyChart(id);
+        charts[id] = new Chart(el, {
+          type:'radar',
+          data:{ labels:['Story','Impact','Production'],
+            datasets:[{
+              label: f.film,
+              data:[fmtN(f.catAvgs.Story)||0, fmtN(f.catAvgs.Impact)||0, fmtN(f.catAvgs.Production)||0],
+              borderColor:'#2A5F8F', backgroundColor:'rgba(42,95,143,0.12)', borderWidth:2, pointRadius:3, pointBackgroundColor:'#2A5F8F'
+            }]
+          },
+          options:{ responsive:true, maintainAspectRatio:false,
+            scales:{ r:{ min:0,max:5, ticks:{stepSize:1,color:textCol,font:{size:9},backdropColor:'transparent'}, grid:{color:gridCol}, angleLines:{color:gridCol}, pointLabels:{color:textCol,font:{family:'DM Sans',size:10}} } },
+            plugins:{ legend:{display:false}, tooltip:{titleFont:{family:'DM Sans'},bodyFont:{family:'DM Sans'}} }
+          }
+        });
+      });
+    }
+    if (tab==='insights') { drawRadarChart(APP.scorecard.members, APP.scorecard.memberStats); drawScatterChart(APP.scorecard.films, APP.scorecard.members); drawMemberChart(APP.scorecard.films, APP.scorecard.members); }
   }, 50);
 }
 
