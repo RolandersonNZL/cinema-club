@@ -194,7 +194,7 @@ body { max-width: 980px; margin: 0 auto; padding: 0 24px 60px; }
 const SCORECARD_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTo3Bo-DECii34bwTpQMi8Cz7trk4Qmj7hL4uQUGnEyPzx3z2jkW-GGLvB19UhYA7RCX2L0eqxLq-fp/pub?output=csv';
 const AWARDS_CSV      = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTo3Bo-DECii34bwTpQMi8Cz7trk4Qmj7hL4uQUGnEyPzx3z2jkW-GGLvB19UhYA7RCX2L0eqxLq-fp/pub?gid=638174279&single=true&output=csv';
 const SUBMISSIONS_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTo3Bo-DECii34bwTpQMi8Cz7trk4Qmj7hL4uQUGnEyPzx3z2jkW-GGLvB19UhYA7RCX2L0eqxLq-fp/pub?gid=2020741868&single=true&output=csv';
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxuNMme-q7ibnjN8qBooEQ4tXJKCKtuMtzPA9YX0BaXqbuNSBLbSnTWECzdW4YrqXnvjQ/exec';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwDZZAv4SstDHCSphgroKmH5Wm_RebijqamtB_L7-0ZG_tBB3QJ_Ns5DeZ5Vojo8YkFPg/exec';
 
 const MEMBER_COLORS = {
   Barry:  { bg:'#EEEDFE', color:'#534AB7' },
@@ -668,6 +668,42 @@ function snReset() {
 
 
 
+
+// Script-tag based submission — bypasses CORS entirely.
+// Injects a <script src="url?data=..."> tag; browser loads it as a resource
+// so no CORS restrictions apply. Apps Script receives it as a GET request.
+function submitViaScript(url, payload) {
+  return new Promise((resolve, reject) => {
+    const callbackName = 'gsCallback_' + Date.now();
+    const encoded = encodeURIComponent(JSON.stringify(payload));
+
+    window[callbackName] = function(response) {
+      delete window[callbackName];
+      document.getElementById(callbackName) && document.getElementById(callbackName).remove();
+      if (response && response.success) resolve(response);
+      else reject(new Error(response ? response.error : 'No response'));
+    };
+
+    const script = document.createElement('script');
+    script.id = callbackName;
+    script.src = url + '?callback=' + callbackName + '&data=' + encoded;
+    script.onerror = () => {
+      delete window[callbackName];
+      script.remove();
+      reject(new Error('Script load failed'));
+    };
+    // Timeout after 8 seconds
+    setTimeout(() => {
+      if (window[callbackName]) {
+        delete window[callbackName];
+        try { script.remove(); } catch(e) {}
+        reject(new Error('Timed out'));
+      }
+    }, 8000);
+    document.head.appendChild(script);
+  });
+}
+
 async function snSubmit() {
   const s = renderScoreNight.state;
   if (!s || !s.film.trim()) return;
@@ -693,30 +729,16 @@ async function snSubmit() {
   });
   rows.push(overallRow);
 
-  // Google Apps Script returns 200 but blocks CORS headers, so fetch always
-  // throws a network error even when the write succeeded. We fire-and-forget
-  // using no-cors (opaque response) — if fetch resolves OR throws a TypeError
-  // (the CORS block), the data has already landed. Only a real network failure
-  // (offline, DNS error) will have a different error type.
+  // Send via script tag injection — completely bypasses CORS.
+  // Apps Script handles it as a GET request with a 'data' parameter.
   try {
-    await fetch(APPS_SCRIPT_URL, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({ rows }),
-    });
+    await submitViaScript(APPS_SCRIPT_URL, { rows });
+    s.submitted = true;
+    s.submitting = false;
   } catch(e) {
-    // TypeError = CORS block = data still sent successfully
-    // Any other error type = genuine network failure
-    if (e.name !== 'TypeError') {
-      s.submitting = false;
-      s.error = 'Network error — check your connection and try again.';
-      renderTab('scorenight');
-      return;
-    }
+    s.submitting = false;
+    s.error = 'Could not reach Google Sheets — check your connection. (' + e.message + ')';
   }
-  s.submitted = true;
-  s.submitting = false;
   renderTab('scorenight');
 }
 
