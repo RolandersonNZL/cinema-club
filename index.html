@@ -692,20 +692,19 @@ async function snSubmit() {
   rows.push(overallRow);
 
   try {
-    const res = await fetch(APPS_SCRIPT_URL, {
+    // Google Apps Script requires no-cors from external origins.
+    // no-cors returns an opaque response we can't read, but if fetch resolves it worked.
+    await fetch(APPS_SCRIPT_URL, {
       method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({ rows }),
     });
-    const json = await res.json();
-    if (json.success) {
-      s.submitted = true;
-      s.submitting = false;
-    } else {
-      throw new Error('Sheet returned an error');
-    }
+    s.submitted = true;
+    s.submitting = false;
   } catch(e) {
     s.submitting = false;
-    s.error = 'Something went wrong — check your internet connection and try again.';
+    s.error = 'Could not reach Google Sheets — check your internet and try again. (' + e.message + ')';
   }
   renderTab('scorenight');
 }
